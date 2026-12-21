@@ -291,7 +291,7 @@ const DICT=[
  ['日用品',['洗剤','柔軟剤','漂白','ハイター','ティッシュ','トイレットペーパー','キッチンペーパー','ペーパータオル','ラップ','アルミホイル','ホイル','ゴミ袋','ごみ袋','ポリ袋','レジ袋','買物袋','シャンプー','リンス','コンディショナー','トリートメント','ボディソープ','石鹸','石けん','せっけん','ハンドソープ','歯磨','ハミガキ','歯ブラシ','ハブラシ','デンタル','フロス','電池','綿棒','おむつ','オムツ','おしりふき','ナプキン','生理用','消臭','芳香','ファブリーズ','除菌','ウェットティッシュ','カイロ','洗濯','食器用','スポンジ','アタック','ボールド','アリエール','ジョイ','キュキュット','マジックリン','バスマジック','入浴剤','バスロマン','バブ','クイックルワイパー','詰替','つめかえ','詰め替え','排水口','カビキラー','防虫','殺虫','虫よけ','ゴキブリ','コットン','ジップロック','フリーザーバッグ','紙皿','紙コップ','割り箸','割箸']],
  ['生活用品',['風呂椅子','風呂いす','バスチェア','風呂桶','湯おけ','洗面器','棚','ラック','シェルフ','調理器具','ボウル','ざる','おたま','フライ返し','やかん','ケトル','ゴミ箱','ごみ箱','皿','茶碗','コップ','グラス','マグ','タンブラー','箸','スプーン','フォーク','鍋','フライパン','包丁','まな板','保存容器','タッパー','収納','ケース','ボックス','かご','カゴ','バスケット','ハンガー','タオル','ボールペン','サインペン','蛍光ペン','鉛筆','ノート','セロテープ','ガムテープ','マスキングテープ','のり','はさみ','ハサミ','ファイル','封筒','便箋','電球','延長コード','ケーブル','充電器','傘','スリッパ','クッション','マット','カーテン','ブラシ','ほうき','ちりとり','バケツ','フック','時計','トレー','ピンチ','物干し','水筒','弁当箱','ランチボックス']],
  ['駐車場',['駐車','パーキング','駐輪']],
- ['交通/車/ガソリン',['ガソリン','レギュラー','ハイオク','軽油','高速','ETC','乗車券','切符','きっぷ','運賃','定期券','タクシー','洗車','オイル交換','タイヤ','車検','バス代','電車']],
+ ['交通/車/ガソリン',['特急','乗車券','指定席','グリーン券','ガソリン','レギュラー','ハイオク','軽油','高速','ETC','乗車券','切符','きっぷ','運賃','定期券','タクシー','洗車','オイル交換','タイヤ','車検','バス代','電車']],
  ['旅行費',['宿泊','ホテル','旅館','民宿','温泉','ツアー','旅行','航空券','新幹線']],
  ['娯楽',['雑誌','書籍','文庫','コミック','漫画','マンガ','映画','チケット','入場','入園','DVD','ゲーム','カラオケ','観覧','手芸','毛糸','画材','園芸','苗','肥料','プランター']],
  ['交際費/会費',['ギフト','贈答','のし','熨斗','プレゼント','花束','ブーケ','御祝','お祝','祝儀','香典','御供','お供','ラッピング','手土産','会費','年会費','町内会','自治会','PTA']],
@@ -346,16 +346,20 @@ function parseReceipt(text){
  const all=lines.join('\n'),flat=all.replace(/\s+/g,'');
  // 日付
  let date='';
- let m=flat.match(/(20\d{2})[年\/.\-](\d{1,2})[月\/.\-](\d{1,2})/);
+ let m=flat.match(/(20\d{2})[年\/.\-・･](\d{1,2})[月\/.\-・･](\d{1,2})/);
  if(m)date=m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
  if(!date&&(m=flat.match(/令和(\d{1,2}|元)年(\d{1,2})月(\d{1,2})/)))date=(2018+(m[1]==='元'?1:+m[1]))+'-'+pad(+m[2])+'-'+pad(+m[3]);
  if(!date&&(m=all.match(/(?<!\d)(\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})(?!\d)/))&&+m[1]>=20&&+m[1]<=40)date='20'+m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
  if(date){const[,mo,da]=date.split('-').map(Number);if(mo<1||mo>12||da<1||da>31)date=''}
+ if(!date&&(m=flat.match(/(?<!\d)(\d{1,2})月(\d{1,2})日/))&&+m[1]>=1&&+m[1]<=12&&+m[2]>=1&&+m[2]<=31){
+  const t=new Date();let y=t.getFullYear();if(new Date(y,+m[1]-1,+m[2])-t>30*864e5)y--;date=y+'-'+pad(+m[1])+'-'+pad(+m[2])}
  // お店
  let store='';
  const bad=/(領収|レシート|TEL|Tel|電話|ありがとう|いらっしゃ|毎度|営業|登録番号|\d{2,}[-\/]\d|様|^[\d\s\-\/:.()¥,*#]+$)/;
  const top=lines.slice(0,6).filter(l=>!bad.test(l)&&/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(l));
  store=(top.find(l=>/(店|ストア|スーパー|マート|薬局|ドラッグ|センター|ショップ)/.test(l))||top[0]||'').replace(/\s+/g,'').slice(0,30);
+ const rail=flat.slice(0,80).match(/(JR[東西北海]?[^\d\s]{0,4}(?:日本|海道|四国|九州)?|[一-龠ァ-ヶ]{1,4}(?:鉄道|電鉄|電車|急行|交通|バス))/);
+ if(rail)store=rail[1];
  // 支払い方法
  let pay=null;
  const P=[['PayPay',/PayPay|ペイペイ|PAYPAY/i],['JAバンク',/JAバンク|JAカード|JAキャッシュ|農協|JA\s?デビット/],['QRコード決済',/楽天ペイ|d払い|auPAY|au PAY|メルペイ|LINEPay|LINE Pay|ゆうちょPay|Alipay|WeChat|コード決済|QR/i],['電子マネー',/Suica|PASMO|ICOCA|manaca|nimoca|交通系|nanaco|ナナコ|WAON|ワオン|iD|QUICPay|クイックペイ|楽天Edy|Edy|エディ|電子マネー/],['デビットカード',/デビット|DEBIT/i],['クレジットカード',/クレジット|CREDIT|VISA|JCB|Master|MASTER|AMEX|アメックス|ダイナース|カード払/i],['現金',/お預り|お預かり|預り|預かり|現計|お釣|おつり|釣銭|現金/]];
@@ -363,6 +367,8 @@ function parseReceipt(text){
  // 合計
  let total=0;
  const totLine=lines.find(l=>/(合計|お買上|お買い上げ|ご請求|総計|お支払)/.test(l)&&!/小計/.test(l)&&/\d/.test(l));
+ const tl2=totLine||lines.find(l=>/(料金|運賃)/.test(l)&&/\d/.test(l));
+ if(tl2&&!totLine){const ns=(tl2.match(/\d{1,3}(?:,\d{3})+|\d+/g)||[]).map(x=>+x.replace(/,/g,'')).filter(n=>n>0&&n<1000000);if(ns.length)total=ns[ns.length-1]}
  if(totLine){const ns=(totLine.match(/-?\d{1,3}(?:,\d{3})+|-?\d+/g)||[]).map(x=>+x.replace(/,/g,'')).filter(n=>n>0&&n<10000000);if(ns.length)total=ns[ns.length-1]}
  // 品目
  const def=storeDefault(store);
@@ -376,7 +382,7 @@ function parseReceipt(text){
   const mm=l.match(priceRe);
   const qty=/[@＠]|\d+\s*[個点コ本枚]?\s*[xX×*]\s*(単|@)?\s*\d/.test(l);
   if(!mm){ if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(l)&&!bad.test(l))pending=l.replace(/^[*※軽#\s]+/,'').replace(/\s+/g,' ').trim(); return}
-  let name=mm[1].replace(/^[*※軽#\s\d]{0,3}(?=[^\d])/,'').replace(/[¥\s_\-.,:;|]+$/,'').trim();
+  let name=mm[1].replace(/^[*※軽#\s\d]{0,3}(?=[^\d])/,'').replace(/[¥\s_\-.,:;|*※#]+$/,'').trim();
   let price=+mm[2].replace(/,/g,'');
   if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:name||'値引',price,cat:prev?.cat||def});pending='';return}
   if(qty&&pending){name=pending}
@@ -385,6 +391,16 @@ function parseReceipt(text){
   if(price<=0||price>300000)return;
   items.push({name:name.slice(0,40),price,cat:guessCat(name,def)});pending='';
  });
+ const tk=flat.match(/(特急券|急行券|乗車券|指定席券|グリーン券|定期券|回数券|ライナー券|座席指定券|乗車整理券)/);
+ if(tk){
+  // 切符は「500円」のように円のついた金額をいちばん多く出てくるものから取る（合計・料金の行は読み落としやすい）
+  const yen=(all.match(/(\d{1,3}(?:,\d{3})+|\d{2,6})\s*円/g)||[]).map(x=>+x.replace(/[^\d]/g,'')).filter(n=>n>=10&&n<1000000);
+  if(yen.length){const c={};yen.forEach(n=>c[n]=(c[n]||0)+1);total=+Object.keys(c).sort((x,y)=>c[y]-c[x]||y-x)[0]}
+ }
+ if(tk&&total){
+  const route=(lines.find(l=>/[一-龠].*[→⇒➡$＄].*[一-龠]/.test(l))||'').replace(/[➡⇒$＄]/g,'→').replace(/[^一-龠ぁ-んァ-ヶー→]/g,'');
+  items.length=0;items.push({name:(tk[1]+(route&&route.length<=20?'（'+route+'）':'')),price:total,cat:'交通/車/ガソリン'});
+ }
  if(!pay)pay=storePay[nk(store)]||'現金';
  if(!total)total=sum(items);
  return {date:date||todayStr(),store,pay,total,items:items.length?items:[{name:'',price:total,cat:def}],found:items.length};
@@ -405,17 +421,52 @@ async function prep(f){
  let img=null;
  try{img=await createImageBitmap(f)}catch{}
  if(!img)img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('この写真は開けませんでした。'));i.src=URL.createObjectURL(f)});
- const w=img.width,h=img.height;
+ // まず小さくして、紙（白っぽいところ）の範囲を探して切り出す
+ let sx=0,sy=0,sw=img.width,sh=img.height,colored=false;
+ {const k=Math.min(1,400/Math.max(sw,sh)),tw=Math.round(sw*k),th=Math.round(sh*k);
+  const t=document.createElement('canvas');t.width=tw;t.height=th;const tg=t.getContext('2d',{willReadFrequently:true});tg.drawImage(img,0,0,tw,th);
+  const td=tg.getImageData(0,0,tw,th).data,br=new Uint8Array(tw*th);
+  for(let i=0,j=0;j<br.length;i+=4,j++){const mx=Math.max(td[i],td[i+1],td[i+2]),mn=Math.min(td[i],td[i+1],td[i+2]);br[j]=mx>175&&mx-mn<90?1:0}
+  // つながった白い部分のうち、いちばん大きいもの（＝レシートや切符）を探す
+  const lab=new Int32Array(tw*th);let best=0,bx=[0,0,0,0],q=new Int32Array(tw*th);
+  for(let st=0;st<br.length;st++){if(!br[st]||lab[st])continue;
+   let h=0,t=0,cnt=0,mx0=tw,my0=th,mx1=0,my1=0;q[t++]=st;lab[st]=1;
+   while(h<t){const i=q[h++],x=i%tw,y=(i/tw)|0;cnt++;if(x<mx0)mx0=x;if(x>mx1)mx1=x;if(y<my0)my0=y;if(y>my1)my1=y;
+    for(const n of [x>0?i-1:-1,x<tw-1?i+1:-1,y>0?i-tw:-1,y<th-1?i+tw:-1])if(n>=0&&br[n]&&!lab[n]){lab[n]=1;q[t++]=n}}
+   if(cnt>best){best=cnt;bx=[mx0,my0,mx1+1,my1+1]}}
+  const [x0,y0,x1,y1]=bx;
+  if(best>tw*th*.06&&(y1-y0)*(x1-x0)<tw*th*.95){
+   // 紙に色（ピンクの切符など）がついているか
+   let sat=0,nn=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=y*tw+x;if(br[j]){const i=j*4;sat+=Math.max(td[i],td[i+1],td[i+2])-Math.min(td[i],td[i+1],td[i+2]);nn++}}
+   colored=nn>0&&sat/nn>16;
+   const m=4;sx=Math.max(0,(x0-m)/k);sy=Math.max(0,(y0-m)/k);sw=Math.min(img.width-sx,(x1-x0+2*m)/k);sh=Math.min(img.height-sy,(y1-y0+2*m)/k)}}
+ const w=sw,h=sh;
  let s=1600/w;s=Math.max(.3,Math.min(s,2.2));if(h*s>4200)s=4200/h;
  const cv=document.createElement('canvas');cv.width=Math.round(w*s);cv.height=Math.round(h*s);
- const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,cv.width,cv.height);
- const id=g.getImageData(0,0,cv.width,cv.height),d=id.data,hist=new Uint32Array(256);
- for(let i=0;i<d.length;i+=4){const y=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0;d[i]=y;hist[y]++}
- const n=d.length/4;let lo=0,hi=255,acc=0;
- for(let i=0;i<256;i++){acc+=hist[i];if(acc>n*.02){lo=i;break}}
- acc=0;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>n*.02){hi=i;break}}
- const r=Math.max(1,hi-lo);
- for(let i=0;i<d.length;i+=4){let v=(d[i]-lo)*255/r;v=v<0?0:v>255?255:v;d[i]=d[i+1]=d[i+2]=v}
+ const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,sx,sy,sw,sh,0,0,cv.width,cv.height);
+ const W=cv.width,H=cv.height,id=g.getImageData(0,0,W,H),d=id.data;
+ if(!colored){
+  // 白い紙：明るさをそろえるだけ（前からのやり方）
+  const hist=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){const y=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0;d[i]=y;hist[y]++}
+  const n=d.length/4;let lo=0,hi=255,acc=0;
+  for(let i=0;i<256;i++){acc+=hist[i];if(acc>n*.02){lo=i;break}}
+  acc=0;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>n*.02){hi=i;break}}
+  const r=Math.max(1,hi-lo);
+  for(let i=0;i<d.length;i+=4){let v=(d[i]-lo)*255/r;v=v<0?0:v>255?255:v;d[i]=d[i+1]=d[i+2]=v}
+  g.putImageData(id,0,0);return cv;
+ }
+ // 色の一番明るいところを使う：ピンクや水色の地模様は白に近くなり、黒い文字だけが暗く残る
+ const v=new Uint8Array(W*H);
+ for(let i=0,j=0;j<v.length;i+=4,j++)v[j]=Math.max(d[i],d[i+1],d[i+2]);
+ // まわりの明るさと比べて白黒にする（影や机の色に左右されにくい）
+ const I=new Float64Array((W+1)*(H+1));
+ for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=v[y*W+x];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+row}}
+ const R=Math.max(12,Math.round(W/60));
+ for(let y=0;y<H;y++){const y0=Math.max(0,y-R),y1=Math.min(H,y+R+1);
+  for(let x=0;x<W;x++){const x0=Math.max(0,x-R),x1=Math.min(W,x+R+1);
+   const mean=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+   const o=(y*W+x)*4,p=v[y*W+x],val=p<mean-38&&p<150?0:255;d[o]=d[o+1]=d[o+2]=val}}
  g.putImageData(id,0,0);
  return cv;
 }
@@ -693,7 +744,7 @@ function renderSet(){
 route();renderDrafts();renderData();renderSet();
 if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__kakeibo={parseReceipt};
+window.__kakeibo={parseReceipt,prep};
 }
 </script>
 </body>
