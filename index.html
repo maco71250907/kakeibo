@@ -378,6 +378,7 @@ function parseReceipt(text){
    .replace(/([^\d\s])\s+(?=[^\d\s])/g,'$1')
    .replace(/(\d)\s*[,.]\s*(\d{3})(?!\d)/g,'$1,$2')
    .replace(/¥\s+/g,'¥')
+   .replace(/[\s|\[\]「」『』【】]+$/,'')
    .trim()).filter(l=>l.length>0);
  const all=lines.join('\n'),flat=all.replace(/\s+/g,'');
  // 日付
@@ -396,9 +397,12 @@ function parseReceipt(text){
  store=(top.find(l=>/(店|ストア|スーパー|マート|薬局|ドラッグ|センター|ショップ)/.test(l))||top[0]||'').replace(/\s+/g,'').slice(0,30);
  const rail=flat.slice(0,80).match(/(JR[東西北海]?[^\d\s]{0,4}(?:日本|海道|四国|九州)?|[一-龠ァ-ヶ]{1,4}(?:鉄道|電鉄|電車|急行|交通|バス))/);
  if(rail)store=rail[1];
+ // ロゴに書いてあるお店の名前を足す（支店名だけだと分類できないため）
+ const head=lines.slice(0,5).join('').replace(/\s+/g,'');
+ for(const [re,n] of [[/MOSBURGER|MOSB|モスバーガー/i,'モスバーガー'],[/McDonald|マクドナルド/i,'マクドナルド']])if(re.test(head)&&!store.includes(n)){store=n+' '+store;break}
  // 支払い方法
  let pay=null;
- const P=[['PayPay',/PayPay|ペイペイ|PAYPAY/i],['JAバンク',/JAバンク|JAカード|JAキャッシュ|農協|JA\s?デビット/],['QRコード決済',/楽天ペイ|d払い|auPAY|au PAY|メルペイ|LINEPay|LINE Pay|ゆうちょPay|Alipay|WeChat|コード決済|QR/i],['電子マネー',/Suica|PASMO|ICOCA|manaca|nimoca|交通系|nanaco|ナナコ|WAON|ワオン|iD|QUICPay|クイックペイ|楽天Edy|Edy|エディ|電子マネー/],['デビットカード',/デビット|DEBIT/i],['クレジットカード',/クレジット|CREDIT|VISA|JCB|Master|MASTER|AMEX|アメックス|ダイナース|カード払/i],['現金',/お預り|お預かり|預り|預かり|現計|お釣|おつり|釣銭|現金/]];
+ const P=[['PayPay',/PayPay|ペイペイ|PAYPAY/i],['JAバンク',/JAバンク|JAカード|JAキャッシュ|農協|JA\s?デビット/],['QRコード決済',/楽天ペイ|d払い|auPAY|au PAY|メルペイ|LINEPay|LINE Pay|ゆうちょPay|Alipay|WeChat|コード決済|QR/i],['電子マネー',/Suica|PASMO|ICOCA|manaca|nimoca|交通系|nanaco|ナナコ|WAON|ワオン|iD|QUICPay|クイックペイ|楽天Edy|Edy|エディ|電子マネー/],['デビットカード',/デビット|DEBIT/i],['クレジットカード',/ク[レビ][ジシ][^\d]{0,4}ット|クレジット|CREDIT|VISA|JCB|Master|MASTER|AMEX|アメックス|ダイナース|カード払/i],['現金',/お預り|お預かり|預り|預かり|現計|お釣|おつり|釣銭|現金/]];
  for(const [p,re] of P)if(re.test(flat)){pay=p;break}
  // 合計
  let total=0;
@@ -406,21 +410,29 @@ function parseReceipt(text){
  const tl2=totLine||lines.find(l=>/(料金|運賃)/.test(l)&&/\d/.test(l));
  if(tl2&&!totLine){const ns=(tl2.match(/\d{1,3}(?:,\d{3})+|\d+/g)||[]).map(x=>+x.replace(/,/g,'')).filter(n=>n>0&&n<1000000);if(ns.length)total=ns[ns.length-1]}
  if(totLine){const ns=(totLine.match(/-?\d{1,3}(?:,\d{3})+|-?\d+/g)||[]).map(x=>+x.replace(/,/g,'')).filter(n=>n>0&&n<10000000);if(ns.length)total=ns[ns.length-1]}
+ if(!total)for(const re of [/(クレ[ジシ]|PayPay|電子マネー)/,/小\s*計/]){
+  const l=lines.find(x=>re.test(x)&&/¥?\d{1,3}(,\d{3})+|¥\d+/.test(x));
+  if(l){const ns=l.match(/\d{1,3}(?:,\d{3})+|\d+/g).map(x=>+x.replace(/,/g,''));total=ns[ns.length-1];break}}
  // 品目
  const def=storeDefault(store);
- const skip=/(小計|合計|総計|お預|預り|預かり|お釣|釣銭|おつり|釣り|お返し|消費税|内税|外税|税額|税込|税抜|税率|対象|\d+点|点数|個数|ポイント|残高|お支払|支払|クレジット|カード|TEL|電話|No\.|レジ(?!袋)|担当|責任者|領収|内訳|現計|お買上|会員|番号|伝票|取引|承認|端末|有効期限|%|\d{1,4}年\d{1,2}月|\d{1,2}[:.]\d{2}\s*$|\d{2,4}\/\d{1,2}\/\d{1,2}|PayPay|ペイペイ|楽天ペイ|d払い|au ?PAY|メルペイ|Suica|PASMO|ICOCA|nanaco|WAON|QUICPay|Edy|iD\b|VISA|JCB|Master|AMEX|デビット|電子マネー|JAバンク|JAカード)/i;
+ const skip=/(お客様|注文|受渡|[都道府県].{1,12}[市区郡町村].*\d|小計|合計|総計|お預|預り|預かり|お釣|釣銭|おつり|釣り|お返し|消費税|内税|外税|税額|税込|税抜|税率|対象|\d+点|点数|個数|ポイント|残高|お支払|支払|クレジット|カード|TEL|電話|No\.|レジ(?!袋)|担当|責任者|領収|内訳|現計|お買上|会員|番号|伝票|取引|承認|端末|有効期限|%|\d{1,4}年\d{1,2}月|\d{1,2}[:.]\d{2}\s*$|\d{2,4}\/\d{1,2}\/\d{1,2}|PayPay|ペイペイ|楽天ペイ|d払い|au ?PAY|メルペイ|Suica|PASMO|ICOCA|nanaco|WAON|QUICPay|Edy|iD\b|VISA|JCB|Master|AMEX|デビット|電子マネー|JAバンク|JAカード)/i;
  const priceRe=/^(.*?)\s*¥?\s*(-?\d{1,3}(?:,\d{3})+|-?\d{1,6})\s*(?:円)?\s*[*※軽外内非XxTtAaBbEe#]?\s*$/;
- const items=[];let pending='';
+ const items=[];let pending='',done=false;
  lines.forEach((l,idx)=>{
+  if(done)return;
+  if(/(小\s*計|合\s*計)/.test(l)&&items.length){done=true;return}
   if(idx<2&&l.replace(/\s+/g,'')===store)return;
   const disc=/(値引|割引|引き|クーポン|ｸｰﾎﾟﾝ|割)/.test(l);
   if(skip.test(l)&&!disc){pending='';return}
   const mm=l.match(priceRe);
+  if(mm&&Math.abs(+mm[2].replace(/,/g,''))<10&&!/[¥円袋]/.test(l)){pending='';return}
   const qty=/[@＠]|\d+\s*[個点コ本枚]?\s*[xX×*]\s*(単|@)?\s*\d/.test(l);
   if(!mm){ if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(l)&&!bad.test(l))pending=l.replace(/^[*※軽#\s]+/,'').replace(/\s+/g,' ').trim(); return}
   let name=mm[1].replace(/^[*※軽#\s\d]{0,3}(?=[^\d])/,'').replace(/[¥\s_\-.,:;|*※#]+$/,'').trim();
   let price=+mm[2].replace(/,/g,'');
-  if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:name||'値引',price,cat:prev?.cat||def});pending='';return}
+  name=name.replace(/^(?:[A-Za-z]{1,3}|[^A-Za-z0-9ァ-ヶ])[\-~]+/,'').replace(/^[\-~_=ー―—–・.。:;'"`|\s]+/,'');
+  if(l.includes('¥')){const n=name.match(/^(.*?[^\d\s])[※*軽]?\s+(\d{1,2})[\s.\-。_]*$/);if(n)name=n[1].replace(/[※*軽\s]+$/,'')+(+n[2]>1?' ×'+n[2]:'')}
+  if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:name.replace(/ ×\d+$/,'')||'値引',price,cat:prev?.cat||def});pending='';return}
   if(qty&&pending){name=pending}
   else if(qty){const nm=name.replace(/\s*[@＠].*$/,'').replace(/\s*\d+\s*[個点コ本枚]?\s*[xX×*].*$/,'').trim();if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(nm))pending=nm;return}
   if(!/[ぁ-んァ-ヶ一-龠A-Za-z]/.test(name)||name.length<2){ if(pending&&price>0){name=pending}else return}
@@ -443,15 +455,34 @@ function parseReceipt(text){
 }
 
 /* ========== 写真の文字読み取り（無料・スマホの中で動く） ========== */
-let worker=null,onProg=null;
+const workers={};let onProg=null;
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('読み取りの部品を取ってこられませんでした。インターネットにつながっているか確かめてください。'));document.head.appendChild(s)})}
-async function getWorker(){
+async function getWorker(lang){
  if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+ let worker=workers[lang];
  if(!worker){
-  worker=await Tesseract.createWorker('jpn',1,{logger:m=>onProg&&onProg(m)});
+  worker=workers[lang]=await Tesseract.createWorker(lang,1,{logger:m=>onProg&&onProg(m)});
   await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
  }
  return worker;
+}
+// 紙は「明るくて色が薄く、つるっとしている」。布や木の机は細かい凹凸があるので、ここで区別できる
+function smoothPaper(img){
+ const k=Math.min(1,800/Math.max(img.width,img.height)),tw=Math.round(img.width*k),th=Math.round(img.height*k);
+ const t=document.createElement('canvas');t.width=tw;t.height=th;const g=t.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,tw,th);
+ const d=g.getImageData(0,0,tw,th).data,B=6,W=(tw/B)|0,H=(th/B)|0,br=new Uint8Array(W*H);
+ for(let by=0;by<H;by++)for(let bx=0;bx<W;bx++){let s=0,s2=0,sat=0;
+  for(let y=by*B;y<by*B+B;y++)for(let x=bx*B;x<bx*B+B;x++){const i=(y*tw+x)*4,v=d[i+1];s+=v;s2+=v*v;sat+=Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])}
+  const n=B*B,m=s/n;br[by*W+bx]=m>85&&sat/n<30&&s2/n-m*m<40?1:0}
+ const seen=new Uint8Array(W*H),q=new Int32Array(W*H);let best=0,box=null;
+ for(let st=0;st<br.length;st++){if(!br[st]||seen[st])continue;let h=0,e=0,x0=W,y0=H,x1=0,y1=0;q[e++]=st;seen[st]=1;
+  while(h<e){const i=q[h++],x=i%W,y=(i/W)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   for(const n of [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1])if(n>=0&&br[n]&&!seen[n]){seen[n]=1;q[e++]=n}}
+  if(e>best){best=e;box=[x0,y0,x1+1,y1+1]}}
+ if(!box||best<W*H*.12)return null;
+ const[x0,y0,x1,y1]=box;if((x1-x0)*(y1-y0)>W*H*.95)return null;
+ const u=B/k,sx=Math.max(0,(x0-1)*u),sy=Math.max(0,(y0-1)*u);
+ return{sx,sy,sw:Math.min(img.width-sx,(x1-x0+2)*u),sh:Math.min(img.height-sy,(y1-y0+2)*u)};
 }
 async function prep(f){
  let img=null;
@@ -459,7 +490,9 @@ async function prep(f){
  if(!img)img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('この写真は開けませんでした。'));i.src=URL.createObjectURL(f)});
  // まず小さくして、紙（白っぽいところ）の範囲を探して切り出す
  let sx=0,sy=0,sw=img.width,sh=img.height,colored=false;
- {const k=Math.min(1,400/Math.max(sw,sh)),tw=Math.round(sw*k),th=Math.round(sh*k);
+ const paper=smoothPaper(img);
+ if(paper)({sx,sy,sw,sh}=paper);
+ else{const k=Math.min(1,400/Math.max(sw,sh)),tw=Math.round(sw*k),th=Math.round(sh*k);
   const t=document.createElement('canvas');t.width=tw;t.height=th;const tg=t.getContext('2d',{willReadFrequently:true});tg.drawImage(img,0,0,tw,th);
   const td=tg.getImageData(0,0,tw,th).data,br=new Uint8Array(tw*th);
   for(let i=0,j=0;j<br.length;i+=4,j++){const mx=Math.max(td[i],td[i+1],td[i+2]),mn=Math.min(td[i],td[i+1],td[i+2]);br[j]=mx>175&&mx-mn<90?1:0}
@@ -504,7 +537,7 @@ async function prep(f){
    const mean=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
    const o=(y*W+x)*4,p=v[y*W+x],val=p<mean-38&&p<150?0:255;d[o]=d[o+1]=d[o+2]=val}}
  g.putImageData(id,0,0);
- return cv;
+ cv.colored=true;return cv;
 }
 
 function newDraft(){return{key:uid(),id:null,date:todayStr(),store:'',pay:'現金',total:0,items:[{name:'',price:0,cat:'食費'}],status:'ready'}}
@@ -520,7 +553,7 @@ async function readDraft(d){
    const el=document.querySelector(`.draft[data-k="${d.key}"]`);
    if(el){el.querySelector('.reading').textContent=st+(d.prog?'　'+Math.round(d.prog*100)+'%':'');el.querySelector('.prog i').style.width=(d.prog*100)+'%'}
   };
-  const w=await getWorker();
+  const w=await getWorker(cv.colored?'jpn':'jpn+eng');
   const {data}=await w.recognize(cv);
   const r=parseReceipt(data.text||'');
   Object.assign(d,{date:r.date,store:r.store,pay:r.pay,total:r.total,items:r.items,raw:data.text||''});
