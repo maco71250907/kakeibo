@@ -189,6 +189,13 @@ nav a[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
 .two{display:grid;grid-template-columns:3fr 2fr;gap:8px}
 .sheet{position:fixed;inset:0;z-index:8;background:#0006;display:flex;align-items:flex-end}
 .sheet[hidden]{display:none}
+.sheet.full>div{max-height:100%;height:100%;border-radius:0;padding-top:calc(10px + env(safe-area-inset-top))}
+.detail{margin:0}
+.detail>div{display:flex;gap:12px;align-items:baseline;min-height:52px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.detail dt{width:72px;flex:none;color:var(--muted);font-size:14px}
+.detail dd{margin:0;flex:1;min-width:0;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.three .btn{min-height:52px}
 .sheet>div{background:var(--card);width:100%;max-width:1000px;margin:0 auto;max-height:78vh;overflow:auto;border-radius:18px 18px 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
 .sheeth{display:flex;justify-content:space-between;align-items:center;font-weight:700}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -670,7 +677,7 @@ $('#back').addEventListener('click',()=>history.length>1?history.back():go('book
 
 /* ========== 下のシート（選ぶ画面） ========== */
 let sheetFn=null;
-function sheet(title,body,fn){sheetFn=fn;$('#sheetbody').innerHTML=`<div class="sheeth"><span>${esc(title)}</span><button class="ic" data-close aria-label="閉じる">×</button></div>${body}`;$('#sheet').hidden=false}
+function sheet(title,body,fn){sheetFn=fn;$('#sheet').classList.remove('full');$('#sheetbody').innerHTML=`<div class="sheeth"><span>${esc(title)}</span><button class="ic" data-close aria-label="閉じる">×</button></div>${body}`;$('#sheet').hidden=false}
 const closeSheet=()=>{$('#sheet').hidden=true};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))return closeSheet();const b=e.target.closest('[data-s]');if(b&&sheetFn)sheetFn(b.dataset.s,b)});
 const pickSheet=(title,list,fn)=>sheet(title,`<div class="grid3">${list.map(([v,l])=>`<button data-s="${esc(v)}">${esc(l)}</button>`).join('')}</div>`,v=>{closeSheet();fn(v)});
@@ -734,13 +741,23 @@ function memoSheet(id){
 }
 function openRec(id){
  const r=recs.find(x=>x.id===id);if(!r)return;
- sheet(dayLabel(r.date)+'　'+yen(r.total),`<p>${esc(r.store||'')}</p><table class="det"><tbody>${(r.items||[]).map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.cat)}</td><td class="num">${yen(i.price)}</td></tr>`).join('')}</tbody></table><div class="btns" style="margin-top:12px"><button class="btn main" data-s="edit">直す</button><button class="btn" data-s="fav">よく使うに入れる</button><button class="btn" data-s="del">消す</button></div>`,(a,b)=>{
-  if(a==='edit'){closeSheet();
-   if((r.items||[]).length>1){const d=newDraft();Object.assign(d,{id:r.id,date:r.date,store:r.store||'',pay:r.pay||'現金',total:r.total||0,items:r.items.map(i=>({...i}))});drafts.unshift(d);renderDrafts();saveDrafts();go('add')}
-   else{form=formFrom(r);form.id=r.id;go('input')}}
-  else if(a==='fav'){addFav(formFrom(r));closeSheet()}
+ const type=r.type||'expense',tr=type==='transfer',items=r.items||[];
+ const a=tr?null:assetOf(r),who=tr?assetName(r.asset)+' → '+assetName(r.to):a.name+(r.pay&&r.pay!==(a.pay||'その他')&&r.pay!==a.name?'（'+r.pay+'）':'');
+ const cats=[...new Set(items.map(x=>x.cat))].join('、');
+ const row=(l,v,c='')=>`<div><dt>${l}</dt><dd class="${c}">${esc(v)}</dd></div>`;
+ sheet({income:'収入',expense:'支出',transfer:'振替'}[type],`<dl class="detail">${row('日付',dayLabel(r.date)+(r.time?'　'+r.time:''))}${row(tr?'出金→入金':'資産',who)}${tr?'':row('分類',cats)}${row('金額',yen(r.total),'num '+(type==='income'?'inc':tr?'':'exp'))}${row('内容',r.store||items[0]?.name||'')}${row('メモ',r.memo||'')}${r.tags?row('タグ',r.tags):''}</dl>
+ ${items.length>1?`<p class="note">内訳</p><table class="det"><tbody>${items.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.cat)}</td><td class="num">${yen(x.price)}</td></tr>`).join('')}</tbody></table>`:''}
+ <button class="btn main" data-s="edit" style="width:100%;margin:16px 0 8px">直す</button>
+ <div class="three"><button class="btn" data-s="del">削除</button><button class="btn" data-s="copy">コピー</button><button class="btn" data-s="fav">よく使う</button></div>`,(act,b)=>{
+  const toEdit=keep=>{closeSheet();
+   if(items.length>1){const d=newDraft();Object.assign(d,{id:keep?r.id:null,date:keep?r.date:todayStr(),store:r.store||'',pay:r.pay||'現金',total:r.total||0,items:items.map(x=>({...x}))});drafts.unshift(d);renderDrafts();saveDrafts();go('add')}
+   else{form=formFrom(r);if(keep)form.id=r.id;else{form.date=todayStr();form.time=newForm().time}go('input')}};
+  if(act==='edit')toEdit(true);
+  else if(act==='copy'){toEdit(false);toast('コピーしました。保存すると新しい記録になります')}
+  else if(act==='fav'){addFav(formFrom(r));closeSheet()}
   else{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='本当に消す？';b.classList.add('main');return}
    recs=recs.filter(x=>x.id!==id);saveRecs();closeSheet();renderData();toast('消しました')}});
+ $('#sheet').classList.add('full');
 }
 $('#book').addEventListener('click',e=>{
  const t=s=>e.target.closest('['+s+']');let x;
