@@ -82,10 +82,11 @@ h2:first-child{margin-top:4px}
 .fields label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
 .fields label.wide{grid-column:1/-1}
 input,select{min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:100%}
-.it{display:grid;grid-template-columns:minmax(0,1fr) 6.5em 40px;gap:6px;padding-top:8px;border-top:1px solid var(--line);margin-top:8px;align-items:center}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 6em auto auto;gap:6px;padding-top:8px;border-top:1px solid var(--line);margin-top:8px;align-items:center}
 .it input[data-f=name]{grid-column:1/-1}
 .it input[data-f=price]{text-align:right}
-.x{width:40px;height:44px;border:0;background:none;color:var(--muted);font-size:20px}
+.yen{color:var(--muted);font-size:14px}
+.x{min-width:56px;height:44px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--muted);font-size:13px}
 .sumline{display:grid;gap:8px;margin-top:10px}
 .sumline .warn{color:var(--claret);font-size:13px}
 .sumline .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -383,7 +384,7 @@ function parseReceipt(text){
    .replace(/[\\]/g,'¥')
    .replace(/([^\d\s])\s+(?=[^\d\s])/g,'$1')
    .replace(/(\d)\s*[,.]\s*(\d{3})(?!\d)/g,'$1,$2')
-   .replace(/¥\s+/g,'¥')
+   .replace(/¥\s+/g,'¥').replace(/値[紀弓]/g,'値引')
    .replace(/[\s|\[\]「」『』【】]+$/,'')
    .trim()).filter(l=>l.length>0);
  const all=lines.join('\n'),flat=all.replace(/\s+/g,'');
@@ -405,7 +406,7 @@ function parseReceipt(text){
  if(rail)store=rail[1];
  // ロゴに書いてあるお店の名前を足す（支店名だけだと分類できないため）
  const head=lines.slice(0,5).join('').replace(/\s+/g,'');
- for(const [re,n] of [[/MOSBURGER|MOSB|モスバーガー/i,'モスバーガー'],[/McDonald|マクドナルド/i,'マクドナルド']])if(re.test(head)&&!store.includes(n)){store=n+' '+store;break}
+ for(const [re,n] of [[/MOSBURGER|MOSB|モスバーガー/i,'モスバーガー'],[/McDonald|マクドナルド/i,'マクドナルド']])if(re.test(head)){const br=lines.slice(0,8).map(l=>l.replace(/\s+/g,'')).find(l=>/^[ぁ-んァ-ヶ一-龠ー]{1,12}店$/.test(l));store=br?n+' '+br:n;break}
  // 支払い方法
  let pay=null;
  const P=[['PayPay',/PayPay|ペイペイ|PAYPAY/i],['JAバンク',/JAバンク|JAカード|JAキャッシュ|農協|JA\s?デビット/],['QRコード決済',/楽天ペイ|d払い|auPAY|au PAY|メルペイ|LINEPay|LINE Pay|ゆうちょPay|Alipay|WeChat|コード決済|QR/i],['電子マネー',/Suica|PASMO|ICOCA|manaca|nimoca|交通系|nanaco|ナナコ|WAON|ワオン|iD|QUICPay|クイックペイ|楽天Edy|Edy|エディ|電子マネー/],['デビットカード',/デビット|DEBIT/i],['クレジットカード',/ク[レビ][ジシ][^\d]{0,4}ット|クレジット|CREDIT|VISA|JCB|Master|MASTER|AMEX|アメックス|ダイナース|カード払/i],['現金',/お預り|お預かり|預り|預かり|現計|お釣|おつり|釣銭|現金/]];
@@ -428,7 +429,7 @@ function parseReceipt(text){
   if(done)return;
   if(/(小\s*計|合\s*計)/.test(l)&&items.length){done=true;return}
   if(idx<2&&l.replace(/\s+/g,'')===store)return;
-  const disc=/(値引|割引|引き|クーポン|ｸｰﾎﾟﾝ|割)/.test(l);
+  const disc=/(値[引紀弓]|セット値|割引|引き|クーポン|ｸｰﾎﾟﾝ|割)/.test(l);
   if(skip.test(l)&&!disc){pending='';return}
   const mm=l.match(priceRe);
   if(mm&&Math.abs(+mm[2].replace(/,/g,''))<10&&!/[¥円袋]/.test(l)){pending='';return}
@@ -436,7 +437,10 @@ function parseReceipt(text){
   if(!mm){ if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(l)&&!bad.test(l))pending=l.replace(/^[*※軽#\s]+/,'').replace(/\s+/g,' ').trim(); return}
   let name=mm[1].replace(/^[*※軽#\s\d]{0,3}(?=[^\d])/,'').replace(/[¥\s_\-.,:;|*※#]+$/,'').trim();
   let price=+mm[2].replace(/,/g,'');
+  if(items.length>=2&&total&&price===total){done=true;return}
   name=name.replace(/^(?:[A-Za-z]{1,3}|[^A-Za-z0-9ァ-ヶ])[\-~]+/,'').replace(/^[\-~_=ー―—–・.。:;'"`|\s]+/,'');
+  name=name.replace(/^(?!\d+-)[^ァ-ヶ一-龠ー]{0,8}[\-~]\s*(?=[ぁ-んァ-ヶ一-龠])/,'');
+  const star=l.includes('¥')&&name.match(/^(.*?[^\s※])\s*※\s*(\d{1,2})?/);if(star)name=star[1]+(+star[2]>1?' ×'+star[2]:'');
   if(l.includes('¥')){const n=name.match(/^(.*?[^\d\s])[※*軽]?\s+(\d{1,2})[\s.\-。_]*$/);if(n)name=n[1].replace(/[※*軽\s]+$/,'')+(+n[2]>1?' ×'+n[2]:'')}
   if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:name.replace(/ ×\d+$/,'')||'値引',price,cat:prev?.cat||def});pending='';return}
   if(qty&&pending){name=pending}
@@ -445,6 +449,8 @@ function parseReceipt(text){
   if(price<=0||price>300000)return;
   items.push({name:name.slice(0,40),price,cat:guessCat(name,def)});pending='';
  });
+ const over=sum(items)-total,lost=total&&items.find(i=>/値|引/.test(i.name)&&i.price>0&&i.price*2===over);
+ if(lost)lost.price=-lost.price;
  const tk=flat.match(/(特急券|急行券|乗車券|指定席券|グリーン券|定期券|回数券|ライナー券|座席指定券|乗車整理券)/);
  if(tk){
   // 切符は「500円」のように円のついた金額をいちばん多く出てくるものから取る（合計・料金の行は読み落としやすい）
@@ -587,8 +593,8 @@ function draftHTML(d){
  const rows=d.items.map((it,i)=>`<div class="it">
   <input aria-label="品名" placeholder="品名" data-f="name" data-i="${i}" value="${esc(it.name)}">
   <select aria-label="分類" data-f="cat" data-i="${i}">${opts(CATS,it.cat)}</select>
-  <input aria-label="金額（税込）" placeholder="金額" type="number" inputmode="numeric" step="1" data-f="price" data-i="${i}" value="${esc(it.price)}">
-  <button class="x" data-act="del" data-i="${i}" aria-label="この品目を消す">×</button></div>`).join('');
+  <input aria-label="金額（税込）" placeholder="金額" type="number" inputmode="numeric" step="1" data-f="price" data-i="${i}" value="${esc(it.price)}"><span class="yen">円</span>
+  <button class="x" data-act="del" data-i="${i}" aria-label="この品目を消す">消す</button></div>`).join('');
  return `<div class="draft" data-k="${d.key}">
  ${th?`<img src="${th}" alt="レシートの写真">`:''}
  ${d.err?`<p class="err">${esc(d.err)}</p>`:''}
