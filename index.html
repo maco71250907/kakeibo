@@ -73,6 +73,9 @@ h2:first-child{margin-top:4px}
 .draft{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:14px}
 .draft img{width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:8px}
 .draft img{display:block;cursor:zoom-in}
+.dmemo{display:block;font-size:13px;color:var(--muted);margin:12px 0}
+.dmemo textarea{display:block;margin-top:4px;font-family:inherit;color:var(--ink);line-height:1.5;resize:vertical;min-height:64px}
+.detail dd{white-space:pre-wrap}
 .viewer{position:fixed;inset:0;z-index:20;background:#000;overflow:auto;display:flex}
 .viewer img{margin:auto;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 .viewer.big img{width:260%;height:auto;max-width:none;flex:none;cursor:zoom-out}
@@ -82,7 +85,7 @@ h2:first-child{margin-top:4px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fields label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
 .fields label.wide{grid-column:1/-1}
-input,select{min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:100%}
+input,select,textarea{min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);width:100%}
 .it{display:grid;grid-template-columns:minmax(0,1fr) 6em auto auto;gap:6px;padding-top:8px;border-top:1px solid var(--line);margin-top:8px;align-items:center}
 .it input[data-f=name]{grid-column:1/-1}
 .it input[data-f=price]{text-align:right}
@@ -662,6 +665,7 @@ function draftHTML(d){
   <label class="wide">レシートの合計<input type="number" inputmode="numeric" step="1" data-f="total" value="${esc(d.total)}"></label>
  </div>
  <div class="items"><p class="note">品目（金額は税込）</p>${rows}</div>
+ <label class="dmemo">メモ<textarea data-f="memo" rows="2" placeholder="自由に書けます（例：クリスマスの買い出し）">${esc(d.memo||'')}</textarea></label>
  <div class="sumline"><span class="sum"></span>
   <div class="btns">
    <button class="btn sm" data-act="addi">＋ 品目を足す</button>
@@ -720,7 +724,7 @@ function saveDraft(d){
  const date=/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:todayStr();
  const now=Date.now();
  const old=d.id?recs.find(r=>r.id===d.id):null;
- const body={...old,asset:old&&old.pay===d.pay?old.asset:undefined,id:d.id||uid(),date,store:String(d.store||'').trim(),pay:PAYS.includes(d.pay)?d.pay:'その他',total,items,created:old?.created||now,updated:now};
+ const body={...old,asset:old&&old.pay===d.pay?old.asset:undefined,id:d.id||uid(),date,store:String(d.store||'').trim(),pay:PAYS.includes(d.pay)?d.pay:'その他',total,items,memo:String(d.memo??old?.memo??'').trim(),created:old?.created||now,updated:now};
  const next=old?recs.map(r=>r.id===old.id?body:r):[...recs,body];
  const prevRecs=recs;recs=next;
  if(!saveRecs()){recs=prevRecs;return}
@@ -865,7 +869,7 @@ function openRec(id){
  <button class="btn main" data-s="edit" style="width:100%;margin:16px 0 8px">直す</button>
  <div class="three"><button class="btn" data-s="del">削除</button><button class="btn" data-s="copy">コピー</button><button class="btn" data-s="fav">よく使う</button></div>`,(act,b)=>{
   const toEdit=keep=>{closeSheet();
-   if(items.length>1){const d=newDraft();Object.assign(d,{id:keep?r.id:null,date:keep?r.date:todayStr(),store:r.store||'',pay:r.pay||'現金',total:r.total||0,items:items.map(x=>({...x}))});drafts.unshift(d);renderDrafts();saveDrafts();go('add')}
+   if(items.length>1){const d=newDraft();Object.assign(d,{id:keep?r.id:null,date:keep?r.date:todayStr(),store:r.store||'',pay:r.pay||'現金',total:r.total||0,memo:r.memo||'',items:items.map(x=>({...x}))});drafts.unshift(d);renderDrafts();saveDrafts();go('add')}
    else{form=formFrom(r);if(keep)form.id=r.id;else{form.date=todayStr();form.time=newForm().time}go('input')}};
   if(act==='edit')toEdit(true);
   else if(act==='copy'){toEdit(false);toast('コピーしました。保存すると新しい記録になります')}
