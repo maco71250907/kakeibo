@@ -73,6 +73,7 @@ h2:first-child{margin-top:4px}
 .draft{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:14px}
 .draft img{width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line);margin-bottom:8px}
 .draft img{display:block;cursor:zoom-in}
+.okmark{color:#0b7a55;font-size:13px}
 .dmemo{display:block;font-size:13px;color:var(--muted);margin:12px 0}
 .dmemo textarea{display:block;margin-top:4px;font-family:inherit;color:var(--ink);line-height:1.5;resize:vertical;min-height:64px}
 .detail dd{white-space:pre-wrap}
@@ -285,7 +286,7 @@ nav a[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
 </div></nav>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="ocr.js?v=2"></script>
+<script src="ocr.js?v=3"></script>
 <script>
 {
 /* ========== 基本 ========== */
@@ -388,23 +389,25 @@ function guessCat(name,def){
 // 品名の前につく部門番号・商品番号・軽減税率の印などを取り、商品名だけにする（「500mlの水」「100%ジュース」の数字は残す）
 function cleanName(name){
  const o=String(name||'').trim(),J='ぁ-んァ-ヶ一-龠A-Za-z',U='(?!\\d|\\s*(?:ml|mL|ML|cc|k?g|mg|L|l|c?m|mm|W)(?![a-z])|(?:円|%|個|枚|本|入|粒|袋|缶|箱|組|巻|ロール|パック|切|食|人|年|月|日|種|色|倍|分|時))';
- let s=o.replace(/卜/g,'ト').replace(/于(?=[ョャュェ])/g,'チ');
+ let s=o.replace(/卜/g,'ト').replace(/于(?=[ョャュェ])/g,'チ').replace(/么/g,'ム').replace(/^([A-Z])O(?=\d)/,'$10');
  const mark=/^[\s*※#☆★◆◇●◎○■□▲△・.,:;'"`|_=~\-]+/;
  s=s.replace(mark,'');
  s=s.replace(new RegExp('^(?:(?:[一-龠][A-Za-z]?|[A-Za-z]{1,2})[*※]?\\s*(?=\\d{3,}|0\\d)(?<![A-Za-z](?=[1-9]))|[(\\[]\\s*)?(?:0\\d+(?!\\d)|\\d{3,}'+U+')[)\\]]?[\\s\\-:.]*(?=.*['+J+'])'),'');
- s=s.replace(new RegExp('^\\d{1,2}'+U+'\\s+(?=['+J+']{2})'),'');
+ s=s.replace(/^\d{1,3}\s*[*※]+\s*/,'').replace(new RegExp('^(?:\\d{1,2}'+U+'\\s+|\\d{2}'+U+')(?=['+J+']{2})'),'');
  s=s.replace(mark,'').replace(/\s*[*※]+\s*$/,'').replace(/ ×\d+$/,'').replace(/\s+/g,' ').trim();
  return s||o;
 }
 function parseReceipt(text){
  const lines=text.split(/\n/).map(l=>l.normalize('NFKC')
-   .replace(/滅/g,'減').replace(/[稅税]/g,'税').replace(/[对對]/g,'対').replace(/剂/g,'剤').replace(/值/g,'値').replace(/錄/g,'録').replace(/[·•]/g,'・').replace(/言\s*十/g,'計')
+   .replace(/滅/g,'減').replace(/[稅税]/g,'税').replace(/[对對]/g,'対').replace(/剂/g,'剤').replace(/单/g,'単').replace(/责/g,'責').replace(/值/g,'値').replace(/錄/g,'録').replace(/[·•]/g,'・').replace(/言\s*十/g,'計')
    .replace(/[\\]/g,'¥')
    .replace(/([^\d\s])\s+(?=[^\d\s])/g,'$1')
    .replace(/(\d)\s*[,.]\s*(\d{3})(?!\d)/g,'$1,$2')
    .replace(/¥\s+/g,'¥').replace(/値[紀弓]/g,'値引').replace(/[バパ]{1,2}ーガー/g,'バーガー')
    .replace(/[\s|\[\]「」『』【】]+$/,'')
    .trim()).filter(l=>l.length>0);
+ // 担当者の行に下の品目の金額がくっついたときは、下の行に渡す
+ for(let i=0;i<lines.length-1;i++){const m=lines[i].match(/^((?:責|担当|扱者|係)[^¥]*?)\s*(¥[\d,]+)$/);if(m&&!/¥[\d,]+/.test(lines[i+1])){lines[i]=m[1];lines[i+1]+=' '+m[2]}}
  const all=lines.join('\n'),flat=all.replace(/\s+/g,'');
  // 日付
  let date='';
@@ -440,7 +443,7 @@ function parseReceipt(text){
   if(l){const ns=l.match(/\d{1,3}(?:,\d{3})+|\d+/g).map(x=>+x.replace(/,/g,''));total=ns[ns.length-1];break}}
  // 品目
  const def=storeDefault(store);
- const skip=/(お客様|注文|受渡|[都道府県].{1,12}[市区郡町村].*\d|小計|合計|総計|お預|預り|預かり|お釣|釣銭|おつり|釣り|お返し|消費税|内税|外税|税額|税込|税抜|税率|対象|\d+点|点数|個数|ポイント|残高|お支払|支払|クレジット|カード|TEL|電話|No\.|レジ(?!袋)|担当|責任者|領収|内訳|現計|お買上|会員|番号|伝票|取引|承認|端末|有効期限|%|\d{1,4}年\d{1,2}月|\d{1,2}[:.]\d{2}\s*$|\d{2,4}\/\d{1,2}\/\d{1,2}|PayPay|ペイペイ|楽天ペイ|d払い|au ?PAY|メルペイ|Suica|PASMO|ICOCA|nanaco|WAON|QUICPay|Edy|iD\b|VISA|JCB|Master|AMEX|デビット|電子マネー|JAバンク|JAカード)/i;
+ const skip=/(お客様|注文|受渡|[都道府県].{1,12}[市区郡町村].*\d|小計|合計|総計|お預|預り|預かり|お釣|釣銭|おつり|釣り|お返し|消費税|内税|外税|税額|税込|税抜|税率|対象|\d+点|点数|個数|ポイント|残高|お支払|支払|クレジット|カード|TEL|電話|No\.|レジ(?!袋)|担当|責任者|^責|領収|内訳|現計|お買上|会員|番号|伝票|取引|承認|端末|有効期限|%|\d{1,4}年\d{1,2}月|\d{1,2}[:.]\d{2}\s*$|\d{2,4}\/\d{1,2}\/\d{1,2}|PayPay|ペイペイ|楽天ペイ|d払い|au ?PAY|メルペイ|Suica|PASMO|ICOCA|nanaco|WAON|QUICPay|Edy|iD\b|VISA|JCB|Master|AMEX|デビット|電子マネー|JAバンク|JAカード)/i;
  const priceRe=/^(.*?)\s*¥?\s*(-?\d{1,3}(?:,\d{3})+|-?\d{1,6})\s*(?:円)?\s*[*※軽外内非XxTtAaBbEe#]?\s*$/;
  const items=[];let pending='',pend8=false,done=false;const is8=l=>/[※*軽]/.test(l);
  lines.forEach((l,idx)=>{
@@ -451,9 +454,9 @@ function parseReceipt(text){
   if(skip.test(l)&&!disc){pending='';return}
   const mm=l.match(priceRe);
   if(mm&&Math.abs(+mm[2].replace(/,/g,''))<10&&!/[¥円袋]/.test(l)){pending='';return}
-  const qty=/^[^\dぁ-んァ-ヶ一-龠]?\d[\d,]*\s+[xX×*]?\s*\d+\s*[個点コ本枚]|[@＠]|\d+\s*[個点コ本枚]?\s*[xX×*]\s*(単|@)?\s*\d/.test(l);
+  const qty=/^[^\dぁ-んァ-ヶ一-龠]?\d[\d,]*\s+[xX×*]?\s*\d+\s*[個点コ本枚]|[@＠]|\d+\s*[個点コ本枚.]?\s*[xX×*]\s*(単|@)?\s*\d/.test(l);
   if(!mm){ if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(l)&&!bad.test(l)){pend8=is8(l);pending=l.replace(/^[*※軽#\s]+/,'').replace(/\s+/g,' ').trim()} return}
-  let name=mm[1].replace(/^[*※軽#\s\d]{0,3}(?=[^\d])/,'').replace(/[¥\s_\-.,:;|*※#]+$/,'').trim();
+  let name=mm[1].replace(/^[*※軽#\s]+/,'').replace(/[¥\s_\-.,:;|*※#]+$/,'').trim();
   let price=+mm[2].replace(/,/g,'');
   if(items.length>=2&&total&&price===total){done=true;return}
   name=name.replace(/^(?:[A-Za-z]{1,3}|[^A-Za-z0-9ァ-ヶ])[\-~]+/,'').replace(/^[\-~_=ー―—–・.。:;'"`|\s]+/,'');
@@ -479,7 +482,10 @@ function parseReceipt(text){
   const share=(list,tax)=>{const all=sum(list);if(!all)return;let left=tax;const w=list.map(i=>{const v=i.price*tax/all,f=Math.floor(v);i.price+=f;left-=f;return[v-f,i]}).sort((x,y)=>y[0]-x[0]);for(let k=0;left>0;k=(k+1)%w.length,left--)w[k][1].price++};
   const lo=items.filter(i=>i.r8),hi=items.filter(i=>!i.r8),t8=sum(lo)*.08;
   const x=[Math.floor(t8),Math.round(t8),Math.ceil(t8)].find(v=>Math.abs(gap-v-sum(hi)*.1)<=1&&gap>=v);
-  if(lo.length&&hi.length&&x!==undefined){share(lo,x);share(hi,gap-x)}else share(items,gap);
+  // 印字された税額と一致するときだけ割りふる（読み落としを税金と取り違えないため）
+  const tx=[...new Set(lines.filter(l=>/(外税|税率|消費税|税額)/.test(l)&&!/(内税|外税品計)/.test(l)).map(lastNum))].filter(n=>n>0);
+  const same=tx.includes(gap)||tx.some((p,i)=>tx.some((q,j)=>j>i&&p+q===gap));
+  if(lo.length&&hi.length&&x!==undefined){share(lo,x);share(hi,gap-x);if(def==='食費')for(const i of hi)if(i.cat==='食費'&&!learn[nk(i.name)]&&!/(酒|ビール|発泡|ワイン|ハイボール|チューハイ|焼酎|サワー)/.test(i.name))i.cat='日用品'}else if(same)share(items,gap);
  }
  items.forEach(i=>delete i.r8);
  const over=sum(items)-total,lost=total&&items.find(i=>/値|引/.test(i.name)&&i.price>0&&i.price*2===over);
@@ -496,7 +502,7 @@ function parseReceipt(text){
  }
  if(!pay)pay=storePay[nk(store)]||'現金';
  if(!total)total=sum(items);
- return {date:date||todayStr(),store,pay,total,items:items.length?items:[{name:'',price:total,cat:def}],found:items.length};
+ return {date:date||todayStr(),store,pay,total,items:items.length?items:[{name:'',price:total,cat:def}],found:items.length,ok:items.length>0&&total>0&&sum(items)===total};
 }
 
 /* ========== 写真の文字読み取り（無料・スマホの中で動く） ========== */
@@ -626,6 +632,11 @@ async function readDraft(d){
   }catch(e){console.warn('新しい読み取りが使えないので、前の読み取りを使います',e)}
   if(text.replace(/\s/g,'').length<12)text=await old();
   r=parseReceipt(text);
+  // 合計と合わないときは、細かく見る読み方でもう一度読み、合ったほう（どちらも合わなければ差の小さいほう）を使う
+  if(!r.ok&&text)try{
+   const t=(await PaperOCR.read(await openPhoto(f),(st,p)=>onProg&&onProg({say:'合計と合わないので、もう一度細かく読んでいます',progress:p}),true)).text,o=parseReceipt(t),gap=x=>x.found&&x.total?Math.abs(sum(x.items)-x.total)/x.total:9;
+   if(o.ok||gap(o)<gap(r)){r=o;text=t}
+  }catch{}
   // 切符は行き先の矢印を前の読み取りのほうがよく拾うので、金額が同じならそちらを使う
   if(/(特急券|急行券|乗車券|指定席券|グリーン券)/.test(text.replace(/\s/g,''))&&!/→/.test(r.items[0]?.name||''))try{const t=await old(),o=parseReceipt(t);if(o.total===r.total&&/→/.test(o.items[0]?.name||''))r.items=o.items}catch{}
   Object.assign(d,{date:r.date,store:r.store,pay:r.pay,total:r.total,items:r.items,raw:text});
@@ -679,7 +690,7 @@ function draftHTML(d){
 function updSum(d){
  const el=document.querySelector(`.draft[data-k="${d.key}"] .sum`);if(!el)return;
  const s=sum(d.items),t=d.total||0,diff=t-s;
- el.innerHTML=`品目の合計 <b class="num">${yen(s)}</b>`+(t&&diff?` <span class="warn">（レシート合計との差 ${yen(diff)} は「調整」として入れます）</span>`:'');
+ el.innerHTML=`品目の合計 <b class="num">${yen(s)}</b>`+(t&&diff?` <span class="warn">⚠ レシートの合計と ${yen(Math.abs(diff))} 合いません。読み違いや読み落としがないか見てください。（このまま保存すると、差は「調整」として入ります）</span>`:t&&d.items.length?' <span class="okmark">✓ レシートの合計と合っています</span>':'');
 }
 function renderDrafts(){$('#drafts').innerHTML=drafts.map(draftHTML).join('');drafts.forEach(updSum)}
 $('#drafts').addEventListener('input',e=>{
