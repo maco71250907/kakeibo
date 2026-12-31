@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f6ece8);--card:light-dark(#fffaf8,#271d19);
@@ -202,6 +202,9 @@ nav a[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;text-decoration:none;color:var(--ink)}
 .row small{display:block;color:var(--muted);font-size:12px}
 .row .r{text-align:right;font-weight:700;flex:none}
+/* その日の合計は太字、各項目の金額は細字（支出・収入・振替とも同じ） */
+.dayh .num{font-weight:800}
+.row[data-rec] .r{font-weight:400}
 .group{margin:18px 0 0;display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-weight:700}
 .form{display:grid;gap:10px}
 .form label,.form .fl{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;align-items:center;font-size:14px;color:var(--muted)}
