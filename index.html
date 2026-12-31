@@ -282,7 +282,7 @@ nav a[aria-current=page]{color:var(--accent);border-top-color:var(--accent)}
 </div></nav>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="ocr.js?v=1"></script>
+<script src="ocr.js?v=2"></script>
 <script>
 {
 /* ========== 基本 ========== */
@@ -323,6 +323,7 @@ let recs=read(K.recs,[]),drafts=read(K.drafts,[]),learn=read(K.learn,{}),storePa
 const ui=read(K.ui,{});
 let cur,statMode=['week','month','year'].includes(ui.statMode)?ui.statMode:'month';
 const files=new Map(),thumbs=new Map(),origs=new Map();
+drafts.forEach(d=>(d.items||[]).forEach(i=>{i.name=cleanName(i.name)}));
 drafts=drafts.map(d=>d.status==='reading'?{...d,status:'error',err:'読み取りの途中でアプリが閉じました。もう一度撮るか、手で入力してください。'}:d);
 
 const toastEl=$('#toast');let tt;
@@ -333,7 +334,7 @@ function saveRecs(){return write(K.recs,recs)}
 /* ========== 分類の辞書 ========== */
 const DICT=[
  ['医療費',['薬','錠','カプセル','顆粒','ロキソニン','バファリン','イブA','パブロン','目薬','湿布','絆創膏','ばんそう','バンドエイド','マスク','体温計','サプリ','ビタミン','診察','処方','調剤','うがい','消毒','ガーゼ','包帯','冷却シート','冷えピタ','病院','医院','クリニック','歯科']],
- ['日用品',['洗剤','柔軟剤','漂白','ハイター','ティッシュ','トイレットペーパー','キッチンペーパー','ペーパータオル','ラップ','アルミホイル','ホイル','ゴミ袋','ごみ袋','ポリ袋','レジ袋','買物袋','シャンプー','リンス','コンディショナー','トリートメント','ボディソープ','石鹸','石けん','せっけん','ハンドソープ','歯磨','ハミガキ','歯ブラシ','ハブラシ','デンタル','フロス','電池','綿棒','おむつ','オムツ','おしりふき','ナプキン','生理用','消臭','芳香','ファブリーズ','除菌','ウェットティッシュ','カイロ','洗濯','食器用','スポンジ','アタック','ボールド','アリエール','ジョイ','キュキュット','マジックリン','バスマジック','入浴剤','バスロマン','バブ','クイックルワイパー','詰替','つめかえ','詰め替え','排水口','カビキラー','防虫','殺虫','虫よけ','ゴキブリ','コットン','ジップロック','フリーザーバッグ','紙皿','紙コップ','割り箸','割箸']],
+ ['日用品',['半透明','洗剤','柔軟剤','漂白','ハイター','ティッシュ','トイレットペーパー','キッチンペーパー','ペーパータオル','ラップ','アルミホイル','ホイル','ゴミ袋','ごみ袋','ポリ袋','レジ袋','買物袋','シャンプー','リンス','コンディショナー','トリートメント','ボディソープ','石鹸','石けん','せっけん','ハンドソープ','歯磨','ハミガキ','歯ブラシ','ハブラシ','デンタル','フロス','電池','綿棒','おむつ','オムツ','おしりふき','ナプキン','生理用','消臭','芳香','ファブリーズ','除菌','ウェットティッシュ','カイロ','洗濯','食器用','スポンジ','アタック','ボールド','アリエール','ジョイ','キュキュット','マジックリン','バスマジック','入浴剤','バスロマン','バブ','クイックルワイパー','詰替','つめかえ','詰め替え','排水口','カビキラー','防虫','殺虫','虫よけ','ゴキブリ','コットン','ジップロック','フリーザーバッグ','紙皿','紙コップ','割り箸','割箸']],
  ['生活用品',['風呂椅子','風呂いす','バスチェア','風呂桶','湯おけ','洗面器','棚','ラック','シェルフ','調理器具','ボウル','ざる','おたま','フライ返し','やかん','ケトル','ゴミ箱','ごみ箱','皿','茶碗','コップ','グラス','マグ','タンブラー','箸','スプーン','フォーク','鍋','フライパン','包丁','まな板','保存容器','タッパー','収納','ケース','ボックス','かご','カゴ','バスケット','ハンガー','タオル','ボールペン','サインペン','蛍光ペン','鉛筆','ノート','セロテープ','ガムテープ','マスキングテープ','のり','はさみ','ハサミ','ファイル','封筒','便箋','電球','延長コード','ケーブル','充電器','傘','スリッパ','クッション','マット','カーテン','ブラシ','ほうき','ちりとり','バケツ','フック','時計','トレー','ピンチ','物干し','水筒','弁当箱','ランチボックス']],
  ['駐車場',['駐車','パーキング','駐輪']],
  ['交通/車/ガソリン',['特急','乗車券','指定席','グリーン券','ガソリン','レギュラー','ハイオク','軽油','高速','ETC','乗車券','切符','きっぷ','運賃','定期券','タクシー','洗車','オイル交換','タイヤ','車検','バス代','電車']],
@@ -381,6 +382,17 @@ function guessCat(name,def){
 }
 
 /* ========== レシートの文字から読み取る ========== */
+// 品名の前につく部門番号・商品番号・軽減税率の印などを取り、商品名だけにする（「500mlの水」「100%ジュース」の数字は残す）
+function cleanName(name){
+ const o=String(name||'').trim(),J='ぁ-んァ-ヶ一-龠A-Za-z',U='(?!\\d|\\s*(?:ml|mL|ML|cc|k?g|mg|L|l|c?m|mm|W)(?![a-z])|(?:円|%|個|枚|本|入|粒|袋|缶|箱|組|巻|ロール|パック|切|食|人|年|月|日|種|色|倍|分|時))';
+ let s=o.replace(/卜/g,'ト').replace(/于(?=[ョャュェ])/g,'チ');
+ const mark=/^[\s*※#☆★◆◇●◎○■□▲△・.,:;'"`|_=~\-]+/;
+ s=s.replace(mark,'');
+ s=s.replace(new RegExp('^(?:(?:[一-龠][A-Za-z]?|[A-Za-z]{1,2})[*※]?\\s*(?=\\d{3,}|0\\d)(?<![A-Za-z](?=[1-9]))|[(\\[]\\s*)?(?:0\\d+(?!\\d)|\\d{3,}'+U+')[)\\]]?[\\s\\-:.]*(?=.*['+J+'])'),'');
+ s=s.replace(new RegExp('^\\d{1,2}'+U+'\\s+(?=['+J+']{2})'),'');
+ s=s.replace(mark,'').replace(/\s*[*※]+\s*$/,'').replace(/ ×\d+$/,'').replace(/\s+/g,' ').trim();
+ return s||o;
+}
 function parseReceipt(text){
  const lines=text.split(/\n/).map(l=>l.normalize('NFKC')
    .replace(/滅/g,'減').replace(/[稅税]/g,'税').replace(/[对對]/g,'対').replace(/剂/g,'剤').replace(/值/g,'値').replace(/錄/g,'録').replace(/[·•]/g,'・').replace(/言\s*十/g,'計')
@@ -445,12 +457,13 @@ function parseReceipt(text){
   name=name.replace(/^(?!\d+-)[^ァ-ヶ一-龠ー]{0,8}[\-~]\s*(?=[ぁ-んァ-ヶ一-龠])/,'');
   const star=l.includes('¥')&&name.match(/^(.*?[^\s※])\s*※\s*(\d{1,2})?/);if(star)name=star[1]+(+star[2]>1?' ×'+star[2]:'');
   if(l.includes('¥')){const n=name.match(/^(.*?[^\d\s])[※*軽]?\s+(\d{1,2})[\s.\-。_]*$/);if(n)name=n[1].replace(/[※*軽\s]+$/,'')+(+n[2]>1?' ×'+n[2]:'')}
-  if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:name.replace(/ ×\d+$/,'')||'値引',price,cat:prev?.cat||def});pending='';return}
+  if(disc){price=-Math.abs(price);const prev=items[items.length-1];if(prev&&prev.price+price>=0){prev.price+=price}else items.push({name:cleanName(name)||'値引',price,cat:prev?.cat||def});pending='';return}
   let r8=is8(l.replace(/[xX×*]\s*\d/g,''));
   if(qty&&pending){name=pending;r8=r8||pend8}
   else if(qty){const nm=name.replace(/\s*[@＠].*$/,'').replace(/\s*\d+\s*[個点コ本枚]?\s*[xX×*].*$/,'').trim();if(/[ぁ-んァ-ヶ一-龠A-Za-z]{2,}/.test(nm))pending=nm;return}
   if(!/[ぁ-んァ-ヶ一-龠A-Za-z]/.test(name)||name.length<2){ if(pending&&price>0){name=pending;r8=r8||pend8}else return}
   if(price<=0||price>300000)return;
+  name=cleanName(name);
   items.push({name:name.slice(0,40),price,cat:guessCat(name,def),r8});pending='';
  });
  // 品目のあとに「部門ごとの小計」が並ぶレシート：品目だけで小計（税抜の計）に届いたら、その先は捨てる
@@ -1187,7 +1200,7 @@ function renderSet(){
 cur=monthOf(todayStr());applyStyle();runRepeats();route();renderDrafts();renderSet();
 if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__kakeibo={parseReceipt,prep};
+window.__kakeibo={parseReceipt,prep,cleanName};
 }
 </script>
 </body>

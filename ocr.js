@@ -108,6 +108,8 @@ const PaperOCR=(()=>{
    if(i%3===0){on&&on('文字を読み取り中',(i+1)/bs.length);await new Promise(r=>setTimeout(r))}
   }
   const lines=rows(ok);
+  // 行の頭にぽつんとある1文字は軽減税率の印（* を「米」「天」などと読み違えたもの）
+  for(const r of lines)if(r.length>1&&/^[^\d¥]$/.test(r[0].text)&&r[0].w<r[0].h*1.8&&r[1].text.length>2&&!/^[-¥]*[\d,]+$/.test(r[1].text))r[0].text='※';
   return{text:lines.map(r=>r.map(b=>b.text).join('  ')).join('\n'),boxes:ok.length,lines};
  }
  return{read};
